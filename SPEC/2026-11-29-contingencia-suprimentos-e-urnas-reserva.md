@@ -2,7 +2,7 @@
 
 ## Status
 
-`proposed`
+`approved`
 
 ## SPEC Gate
 
@@ -54,6 +54,13 @@ O domínio responde "qual seção está sem operação, qual reserva foi acionad
 - **ata:** termo formal com responsáveis e lacres.
 - **MTTR:** tempo médio entre abertura do chamado e restabelecimento da votação.
 
+Decisão de triagem (`ContingencyDecision`):
+
+- `REPLACE_URNA`: substituir a urna por uma reserva.
+- `RESUPPLY`: repor suprimento crítico.
+- `REPAIR_IN_PLACE`: reparo local com apoio técnico/material.
+- `OTHER`: outra decisão registrada em texto.
+
 ```text
 OPEN → TRIAGED → DISPATCHED → SWAPPED → RESTORED → CLOSED
   └──────────────┴────────────┴─────────┴──────────→ CANCELLED
@@ -83,21 +90,30 @@ ContingencyCall
   failureType         ContingencyFailureType
   severity            ContingencySeverity
   status              ContingencyStatus @default(OPEN)
+  decision            ContingencyDecision?
   description         String @db.Text
+  triageNotes         String? @db.Text
   reportedById        String?
   reportedAt          DateTime @default(now())
+  triagedById         String?
   triagedAt           DateTime?
   dispatchedAt        DateTime?
   swappedAt           DateTime?
+  restoredById        String?
   restoredAt          DateTime?
+  restorationNotes    String? @db.Text
+  closedById          String?
   closedAt            DateTime?
-  cancellationReason  String?
+  cancelledById       String?
+  cancelledAt         DateTime?
+  cancellationReason  String? @db.Text
   slaDeadline         DateTime?
   createdAt
   updatedAt
   @@index([electionId, status])
   @@index([pollingSectionId, status])
   @@index([severity, status])
+  @@index([slaDeadline, status])
 
 ReserveUrnaAllocation
   id
@@ -150,6 +166,7 @@ CriticalSupplyMovement
   callId              String?
   kind                CriticalSupplyMovementKind // IN | OUT | ADJUSTMENT
   quantity            Int
+  balanceAfter        Int
   reason              String
   actorId             String
   createdAt
@@ -179,6 +196,7 @@ Regras:
 
 ```http
 GET    /contingency-supplies/dashboard
+GET    /contingency-supplies/references
 GET    /contingency-supplies/calls
 POST   /contingency-supplies/calls
 GET    /contingency-supplies/calls/:id
@@ -190,13 +208,20 @@ POST   /contingency-supplies/calls/:id/restore
 POST   /contingency-supplies/calls/:id/close
 POST   /contingency-supplies/calls/:id/cancel
 GET    /contingency-supplies/supplies
+POST   /contingency-supplies/supplies
+PATCH  /contingency-supplies/supplies/:id
+POST   /contingency-supplies/supplies/:id/stock
 POST   /contingency-supplies/supplies/:id/movements
 GET    /contingency-supplies/reserves
 ```
 
-- `dispatch` recebe reserva e/ou suprimentos; valida disponibilidade.
+- `references` retorna pleitos, zonas, locais, seções, incidentes abertos, urnas e suprimentos para os formulários.
+- `dispatch` recebe reserva e/ou suprimentos; valida disponibilidade e cria movimentos de saída.
 - `swap` recebe urnas, lacres e declaração de MR.
+- `restore` exige confirmação e observação do restabelecimento.
 - `close` exige ata e restauração.
+- `stock` define saldo e mínimo de um suprimento em um escopo (`GLOBAL`, `ZONE:<id>` ou `PLACE:<id>`).
+- `movements` registra `IN`, `OUT` ou `ADJUSTMENT`; `OUT` nunca deixa saldo negativo.
 - Paginação e filtros por pleito, zona, local, seção, status, severidade e período.
 
 ## Permissões
@@ -280,9 +305,13 @@ Requisitos:
 - Executar `npm run spec:check`, `npm run check:boundaries`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run db:validate` e `npm run e2e` quando a infraestrutura estiver disponível.
 - Registrar saída real; não declarar E2E aprovado sem execução.
 
-## Decisões abertas
+## Decisões de implementação
 
-- Catálogo inicial de tipos de falha e SLA por severidade.
-- Se o pool de reservas é por polo, zona ou local.
-- Se a transferência de MR exige evidência obrigatória.
-- Se a ata exige assinatura digital ou aceite autenticado simples.
+- Tipos de falha: `POWER`, `HARDWARE`, `SEAL`, `SUPPLY`, `SOFTWARE`, `OTHER`.
+- SLA a partir de `reportedAt`: `CRITICAL` 30 min, `HIGH` 60 min, `MEDIUM` 120 min, `LOW` 240 min.
+- Pool de reservas por zona: urna do tipo `VOTING_MACHINE`, status `AVAILABLE`, condição `GOOD` ou `ATTENTION`, sem alocação ativa.
+- A transferência de MR é declarada no swap; evidência binária obrigatória fica fora deste incremento.
+- A ata usa aceite autenticado simples, sem assinatura digital nesta fase.
+- Código do chamado: `CT-<ano>-<sequência>`.
+- O fechamento libera as alocações ativas; a atualização do estado físico da urna permanece responsabilidade do inventário.
+- A mesma urna não pode ter duas alocações ativas: regra de serviço em transação e índice único parcial no PostgreSQL.
