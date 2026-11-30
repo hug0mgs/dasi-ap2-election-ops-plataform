@@ -134,12 +134,13 @@ CriticalSupply
 CriticalSupplyStock
   id
   supplyId            String
+  scopeKey            String // GLOBAL | ZONE:<id> | PLACE:<id>
   electoralZoneId     String?
   pollingPlaceId      String?
   quantity            Int @default(0)
   minimumQuantity     Int @default(0)
   updatedAt
-  @@unique([supplyId, electoralZoneId, pollingPlaceId])
+  @@unique([supplyId, scopeKey])
   @@index([supplyId, quantity])
 
 CriticalSupplyMovement
@@ -169,6 +170,7 @@ ContingencyAct
 Regras:
 
 - Estoque nunca fica negativo; saída exige saldo suficiente.
+- `scopeKey` é obrigatório e canônico (`GLOBAL`, `ZONE:<id>` ou `PLACE:<id>`); ele evita a semântica de `NULL` distinto em chave única do PostgreSQL.
 - `UrnaSwap` não altera `Asset` diretamente; solicita a mudança ao inventário.
 - `signers` não armazena biometria; documentos são opcionais e restritos.
 - `mrTransferred` é declaração operacional; não copia conteúdo da MR.

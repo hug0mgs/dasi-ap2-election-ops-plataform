@@ -87,7 +87,7 @@ IncidentAlert
 Regras:
 
 - `condition` é um contrato fechado, validado no backend; não é código executável.
-- `dedupKey` é derivado de regra + escopo + janela, não de texto livre.
+- `dedupKey` é derivado de regra + escopo + bucket temporal da janela, não de texto livre. O bucket garante que uma ocorrência após a janela gere novo alerta, em vez de reabrir indefinidamente o mesmo registro.
 - `payload` é sanitizado e limitado; não contém credenciais, token ou dados pessoais desnecessários.
 - Um alerta pode existir sem incidente; ao abrir incidente, o vínculo é registrado.
 - `occurrenceCount` incrementa em ocorrências deduplicadas, sem criar nova linha.

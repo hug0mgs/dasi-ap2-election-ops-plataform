@@ -49,6 +49,7 @@ AnalyticsMetricSnapshot
   granularity       String   // hour | day | week
   bucketStart       DateTime
   bucketEnd         DateTime
+  scopeKey          String   // ALL | ELECTION:<id> | ZONE:<id> | PLACE:<id>
   electionId        String?
   electoralZoneId   String?
   pollingPlaceId    String?
@@ -56,8 +57,9 @@ AnalyticsMetricSnapshot
   sampleSize        Int
   source            String   // REPORTS | COMMAND_CENTER | DOMAIN_READ
   computedAt        DateTime
-  @@unique([metric, granularity, bucketStart, electionId, electoralZoneId, pollingPlaceId])
+  @@unique([metric, granularity, bucketStart, scopeKey])
   @@index([metric, bucketStart])
+  @@index([scopeKey, bucketStart])
   @@index([electionId, bucketStart])
 
 AnalyticsEtlRun
@@ -78,7 +80,8 @@ AnalyticsEtlRun
 Regras:
 
 - `value` é `null` quando não há amostra; `sampleSize` é `0` nesse caso. Nunca inventar `0`.
-- A chave única garante idempotência por métrica, granularidade, bucket e escopo.
+- `scopeKey` é obrigatório e canônico (`ALL`, `ELECTION:<id>`, `ZONE:<id>` ou `PLACE:<id>`). Ele evita a semântica de `NULL` distinto em chave única do PostgreSQL e garante idempotência por métrica, granularidade, bucket e escopo.
+- A chave única garante idempotência por métrica, granularidade, bucket e `scopeKey`.
 - `source` identifica a origem lógica, sem copiar payload bruto.
 - Nenhum dado pessoal, segredo ou conteúdo de evidência é persistido.
 

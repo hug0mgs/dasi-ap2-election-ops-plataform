@@ -86,6 +86,7 @@ IncidentResponseAction
   notes                String?
   createdAt
   updatedAt
+  @@unique([incidentId, stepId])
   @@index([incidentId, status])
   @@index([assigneeId, status])
 
@@ -104,6 +105,7 @@ IncidentCommunicationLog
 Regras:
 
 - Um incidente tem no máximo um plano ativo aplicado por vez; a aplicação gera ações a partir dos passos.
+- `@@unique([incidentId, stepId])` impede duplicar ação gerada para o mesmo passo; ações avulsas usam `stepId` nulo.
 - Passo obrigatório aberto bloqueia `CLOSED`, salvo justificativa registrada por quem tem `incidents.close`.
 - `SKIPPED` exige motivo e permissão de gestão; não conta como concluído para o bloqueio sem justificativa.
 - Comunicação registrada é histórica; não é reenvio automático.
