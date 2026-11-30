@@ -242,3 +242,45 @@ O domínio possui implementação versionada e validação integrada da API regi
 Essa evidência supera a pendência histórica de integração da API; não comprova, por si só, o aceite integral da interface do critério 8. Na árvore de trabalho observada em 2026-11-29 existem alterações de UI e um teste de interface ainda não commitados, provenientes de outra tarefa. Esses arquivos foram preservados e não foram incorporados a esta reconciliação documental.
 
 O status permanece `proposed`, com execução parcial comprovada, até que as alterações de interface tenham revisão, validação e fechamento rastreáveis. A existência de backend e E2E da API não deve ser apresentada como conclusão integral da SPEC, nem como ausência de implementação do domínio.
+
+## Correção pendente — concorrência e versão do agregado (2026-11-30)
+
+A implementação atual da vistoria ainda não atende integralmente ao critério 7. Há dois problemas objetivos:
+
+- mutações concorrentes podem sobrescrever a atualização mais recente sem conflito explícito;
+- o avanço da versão do agregado não é garantido em todas as mutações, especialmente nas mutações de filhos (respostas, achados, vínculos de evidência e responsáveis).
+
+Além disso, dois dos quatro cenários E2E da vistoria falharam na última execução e precisam ser corrigidos antes de declarar o domínio concluído.
+
+### Requisitos de concorrência
+
+1. `PollingPlaceInspection` possui `version Int @default(1)` persistido.
+2. Toda mutação aceita do agregado incrementa `version` em exatamente uma unidade, na mesma transação da alteração.
+3. Mutações de filhos também incrementam a versão do agregado pai: resposta, achado, vínculo de evidência, atribuição de responsável, agendamento, início, submissão, aprovação, pedido de ajustes, reabertura e cancelamento.
+4. DTOs de mutação aceitam `expectedVersion` obrigatório para operações de edição concorrente.
+5. Se `expectedVersion` não corresponder à versão persistida, o backend retorna `409 Conflict` com código estável `STALE_VERSION`, versão atual e mensagem em português do Brasil.
+6. A mutação rejeitada não grava parcialmente nenhum filho, histórico ou evento.
+7. O histórico registra a versão anterior e a nova versão, ou metadados equivalentes, para auditoria.
+8. O frontend envia a versão exibida, trata `409` com recarga explícita e não repete a mutação automaticamente sem decisão do usuário.
+9. A versão não é incrementada por leitura, exportação, cálculo de progresso ou renderização.
+
+### Requisitos de E2E
+
+Os quatro cenários E2E da vistoria devem passar com saída real:
+
+1. criação, agendamento, execução e preenchimento de respostas;
+2. vínculo de evidência, achado impeditivo e bloqueio de aprovação;
+3. revisão, pedido de ajustes, nova submissão e aprovação;
+4. concorrência: duas mutações com a mesma `expectedVersion`, sendo a segunda rejeitada com `409`, e avanço de versão em mutação de filho.
+
+Os dois cenários atualmente falhos devem ser identificados no handoff, corrigidos e reexecutados. Não é permitido declarar a suíte E2E aprovada com falha, `skip` ou dependência de dados fixos.
+
+### Critérios de aceite da correção
+
+1. Duas atualizações concorrentes com a mesma versão resultam em uma aceita e uma rejeitada com `409 STALE_VERSION`.
+2. Uma mutação de resposta, achado, evidência ou responsável incrementa a versão do agregado.
+3. Uma mutação rejeitada não altera o agregado, filhos, histórico ou eventos.
+4. A versão retornada pela API é a mesma persistida e é exibida de forma consistente no frontend.
+5. Os quatro cenários E2E passam em execução real, com banco migrado e semeado.
+6. `npm run check:boundaries`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` e `npm run e2e` passam, ou a pendência de infraestrutura é registrada objetivamente.
+7. Nenhum contrato de outro plugin é alterado para acomodar a correção.

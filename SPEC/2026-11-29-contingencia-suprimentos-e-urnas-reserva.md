@@ -1,48 +1,286 @@
-# Gestão de Contingência, Suprimentos Críticos e Urnas de Reserva
+# Gestão de contingência, suprimentos críticos e urnas de reserva
 
-**Data:** 2026-11-29  
-**Status:** proposed  
-**SPEC Gate:** `NEW_SPEC`  
-**Plugin:** `plugins/operations/contingency-supplies`  
-**Package:** `@eops/plugin-contingency-supplies`  
-**Rotas web:** `/contingency-supplies`  
-**Rotas API:** `/api/contingency-supplies`  
+## Status
 
-## 1. Contexto
+`proposed`
 
-Durante o domingo de eleição, falhas de hardware, pane elétrica, quebra de lacres ou esgotamento de bobinas de papel exigem substituição imediata para evitar interrupção da votação. O procedimento normativo de contingência envolve o acionamento de Urnas Eletrônicas de Contingência (UE Reserva), transferência de dados da Memória de Resultado (MR) da urna avariada para a urna nova e reposição de suprimentos críticos com rastreabilidade de números de lacre e termo circunstanciado.
+## SPEC Gate
 
-## 2. Escopo
+`NEW_SPEC`
 
-- Gestão do pool de urnas de reserva por polo de apoio e zona eleitoral;
-- Fluxo de acionamento de contingência: chamado da seção → triagem técnica → despacho da UE reserva → carga de dados de seção → emissão de ata de substituição;
-- Rastreamento de suprimentos críticos (bobinas de votação, cabos de força, baterias externas automotivas, lacres numerados de segurança);
-- Registro de transferência de memória (MR da titular para reserva);
-- Indicadores em tempo real: tempo médio de substituição (MTTR), seções com votação interrompida e saldo de reservas por polo.
+## Objetivo
 
-## 3. Entidades de Persistência
+Coordenar a substituição de urnas e a reposição de suprimentos críticos durante a operação eleitoral, com rastreabilidade de chamado, decisão, urna reserva, lacres, transferência de memória de resultado, ata e tempo de restabelecimento.
 
-- `ContingencyCall`: chamado de emergência associado à seção eleitoral, tipo de falha e severidade;
-- `ReserveUrnaAllocation`: vínculo da urna reserva à seção titular avariada;
-- `CriticalSupplyStock`: estoque e reposição de bobinas e lacres numerados;
-- `ContingencyAct`: termo oficial de ocorrência com assinaturas dos fiscais de partido e presidente de seção.
+O domínio responde "qual seção está sem operação, qual reserva foi acionada, quem autorizou, quais lacres foram rompidos e quando a votação foi restabelecida".
 
-## 4. Endpoints Principais
+## Escopo
 
-```http
-GET    /api/contingency-supplies/dashboard
-GET    /api/contingency-supplies/calls
-POST   /api/contingency-supplies/calls
-PATCH  /api/contingency-supplies/calls/:id
-POST   /api/contingency-supplies/calls/:id/dispatch
-POST   /api/contingency-supplies/calls/:id/swap-urna
-GET    /api/contingency-supplies/supplies
-POST   /api/contingency-supplies/supplies/replenish
+- Novo plugin `plugins/operations/contingency-supplies`, package `@eops/plugin-contingency-supplies`, rota web `/contingency-supplies`, API `/contingency-supplies`.
+- Chamados de contingência por seção, tipo de falha, severidade e SLA.
+- Triagem técnica e decisão de substituição.
+- Alocação de urna reserva a partir do pool por polo/zona.
+- Registro de troca de urna, números de série, lacres rompidos e novos lacres.
+- Registro de transferência de memória de resultado (MR) quando aplicável.
+- Estoque e movimentação de suprimentos críticos: bobinas, cabos, baterias e lacres numerados.
+- Ata/termo de contingência com responsáveis e aceites.
+- Dashboard de MTTR, seções interrompidas e saldo de reservas.
+
+## Fora de escopo
+
+- Cadastro, status, movimentação, reserva e manutenção de ativos; isso pertence a `logistics/inventory`.
+- Cadastro de seção, local, zona ou pleito; isso pertence aos plugins de estrutura eleitoral.
+- Registro do incidente operacional; isso pertence a `monitoring/incidents`. O chamado pode referenciar um incidente, mas não cria um segundo domínio.
+- Aquisição, compra, financeiro ou integração com fornecedor.
+- Logística de transporte de urnas; isso pertence a `logistics/routes`.
+- Substituição automática sem decisão humana registrada.
+- Armazenamento de evidência binária; usa vínculo opaco ao domínio de evidências.
+
+## Ownership e fronteiras
+
+- `inventory` é proprietário de `Asset`, `AssetReservation`, `AssetMaintenance` e do estado físico da urna.
+- `contingency-supplies` é proprietário dos chamados, decisões, alocações de reserva, trocas, movimentos de suprimentos e atas.
+- A reserva de urna usa o serviço público de inventário; o plugin de contingência não altera `Asset.status` diretamente.
+- `polling-sections` e `polling-places` são referenciados por ID; não há escrita nessas tabelas.
+- `monitoring/incidents` é referenciado por `incidentId` opcional; o chamado não substitui o incidente.
+- Nenhum plugin importa `src/` de outro workspace.
+
+## Vocabulário e lifecycle
+
+- **chamado:** registro de falha ou necessidade de contingência em uma seção.
+- **reserva:** urna disponível para substituição, controlada pelo inventário.
+- **despacho:** decisão de enviar uma reserva e/ou suprimento.
+- **troca:** substituição física da urna titular pela reserva.
+- **ata:** termo formal com responsáveis e lacres.
+- **MTTR:** tempo médio entre abertura do chamado e restabelecimento da votação.
+
+```text
+OPEN → TRIAGED → DISPATCHED → SWAPPED → RESTORED → CLOSED
+  └──────────────┴────────────┴─────────┴──────────→ CANCELLED
 ```
 
-## 5. Critérios de Aceite
+Regras:
 
-1. Chamado de contingência registra seção, tipo de defeito e gera solicitação com SLA.
-2. Alocação de urna reserva bloqueia uso simultâneo da mesma urna de contingência.
-3. Troca de urna exige registro do número da urna anterior e da substituta e número do lacre rompido e novo.
-4. Conclusão da contingência registra restabelecimento da votação e tempo total de interrupção.
+1. `TRIAGED` exige tipo de falha e decisão técnica.
+2. `DISPATCHED` exige reserva ou suprimento alocado.
+3. `SWAPPED` exige urna titular, urna substituta e lacres.
+4. `RESTORED` exige confirmação de votação restabelecida.
+5. `CLOSED` exige ata e encerramento do chamado.
+6. `CANCELLED` exige motivo e ator.
+7. Transições fora da tabela são rejeitadas no backend.
+
+## Modelo de dados
+
+```text
+ContingencyCall
+  id
+  code                String @unique
+  electionId          String
+  electoralZoneId     String
+  pollingPlaceId      String
+  pollingSectionId    String
+  incidentId          String?
+  failureType         ContingencyFailureType
+  severity            ContingencySeverity
+  status              ContingencyStatus @default(OPEN)
+  description         String @db.Text
+  reportedById        String?
+  reportedAt          DateTime @default(now())
+  triagedAt           DateTime?
+  dispatchedAt        DateTime?
+  swappedAt           DateTime?
+  restoredAt          DateTime?
+  closedAt            DateTime?
+  cancellationReason  String?
+  slaDeadline         DateTime?
+  createdAt
+  updatedAt
+  @@index([electionId, status])
+  @@index([pollingSectionId, status])
+  @@index([severity, status])
+
+ReserveUrnaAllocation
+  id
+  callId              String
+  assetId             String
+  reservedById        String
+  allocatedAt         DateTime @default(now())
+  releasedAt          DateTime?
+  releaseReason       String?
+  @@unique([callId, assetId])
+  @@index([assetId, releasedAt])
+
+UrnaSwap
+  id
+  callId              String
+  fromAssetId         String
+  toAssetId           String
+  brokenSealNumber    String
+  newSealNumber       String
+  mrTransferred       Boolean @default(false)
+  mrTransferNotes     String?
+  performedById       String
+  performedAt         DateTime @default(now())
+  @@index([callId])
+
+CriticalSupply
+  id
+  key                 String @unique
+  name                String
+  unit                String
+  active              Boolean @default(true)
+  @@index([active, name])
+
+CriticalSupplyStock
+  id
+  supplyId            String
+  electoralZoneId     String?
+  pollingPlaceId      String?
+  quantity            Int @default(0)
+  minimumQuantity     Int @default(0)
+  updatedAt
+  @@unique([supplyId, electoralZoneId, pollingPlaceId])
+  @@index([supplyId, quantity])
+
+CriticalSupplyMovement
+  id
+  supplyId            String
+  stockId             String?
+  callId              String?
+  kind                CriticalSupplyMovementKind // IN | OUT | ADJUSTMENT
+  quantity            Int
+  reason              String
+  actorId             String
+  createdAt
+  @@index([supplyId, createdAt])
+  @@index([callId])
+
+ContingencyAct
+  id
+  callId              String @unique
+  summary             String @db.Text
+  decisions           String @db.Text
+  signers             Json // [{ role, name, document?, acceptedAt }]
+  closedById          String
+  closedAt            DateTime
+  @@index([callId])
+```
+
+Regras:
+
+- Estoque nunca fica negativo; saída exige saldo suficiente.
+- `UrnaSwap` não altera `Asset` diretamente; solicita a mudança ao inventário.
+- `signers` não armazena biometria; documentos são opcionais e restritos.
+- `mrTransferred` é declaração operacional; não copia conteúdo da MR.
+
+## API
+
+```http
+GET    /contingency-supplies/dashboard
+GET    /contingency-supplies/calls
+POST   /contingency-supplies/calls
+GET    /contingency-supplies/calls/:id
+PATCH  /contingency-supplies/calls/:id
+POST   /contingency-supplies/calls/:id/triage
+POST   /contingency-supplies/calls/:id/dispatch
+POST   /contingency-supplies/calls/:id/swap
+POST   /contingency-supplies/calls/:id/restore
+POST   /contingency-supplies/calls/:id/close
+POST   /contingency-supplies/calls/:id/cancel
+GET    /contingency-supplies/supplies
+POST   /contingency-supplies/supplies/:id/movements
+GET    /contingency-supplies/reserves
+```
+
+- `dispatch` recebe reserva e/ou suprimentos; valida disponibilidade.
+- `swap` recebe urnas, lacres e declaração de MR.
+- `close` exige ata e restauração.
+- Paginação e filtros por pleito, zona, local, seção, status, severidade e período.
+
+## Permissões
+
+Adicionar ao catálogo:
+
+```text
+contingency.read
+contingency.create
+contingency.triage
+contingency.dispatch
+contingency.close
+contingency.supplies.manage
+```
+
+- `read`: dashboard, chamados, reservas e estoque.
+- `create`: abrir chamado.
+- `triage`: triagem e decisão técnica.
+- `dispatch`: alocar reserva e suprimentos.
+- `close`: restaurar, encerrar e assinar ata.
+- `supplies.manage`: cadastrar suprimento e ajustar estoque.
+
+A autorização é verificada no backend.
+
+## Eventos e auditoria
+
+```text
+contingency.call_opened
+contingency.call_triaged
+contingency.reserve_allocated
+contingency.urna_swapped
+contingency.voting_restored
+contingency.call_closed
+contingency.call_cancelled
+contingency.supply_moved
+```
+
+- Eventos contêm `entityId`, `callId`, seção, urna, status e ator.
+- Nenhum documento de signatário ou detalhe sensível é emitido.
+- A auditoria global observa os eventos; o histórico do chamado é imutável.
+
+## Interface
+
+```text
+/contingency-supplies                  dashboard
+/contingency-supplies/calls            fila de chamados
+/contingency-supplies/calls/new        abertura
+/contingency-supplies/calls/:id        cockpit do chamado
+/contingency-supplies/supplies         estoque e movimentos
+/contingency-supplies/reserves         pool de reservas
+```
+
+Requisitos:
+
+- dashboard com seções interrompidas, MTTR, reservas disponíveis e suprimentos abaixo do mínimo;
+- fila ordenada por severidade, SLA e tempo de interrupção;
+- cockpit com triagem, despacho, troca, restauração, ata e timeline;
+- formulário de troca com validação de lacres e urnas distintas;
+- estoque com saldo, mínimo e movimentos;
+- estados de loading, erro, vazio e permissão negada;
+- acessibilidade por teclado, foco visível e contraste;
+- CSS em CSS Modules do plugin.
+
+## Critérios de aceite
+
+1. Chamado registra seção, tipo de falha, severidade e SLA.
+2. Triagem exige decisão e ator; despacho exige reserva/suprimento disponível.
+3. A mesma urna reserva não é alocada simultaneamente para dois chamados ativos.
+4. Troca exige urnas distintas, lacre rompido e novo lacre; inventário é atualizado pelo serviço público.
+5. Estoque não fica negativo e movimentos são auditáveis.
+6. Restauração e encerramento exigem confirmação e ata.
+7. Permissões são verificadas no backend para cada ação.
+8. Nenhum dado sensível de signatário é exposto em lista ou evento.
+9. `npm run check:boundaries`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build` e `npm run db:validate` passam.
+
+## Testes e validação
+
+- Unitários: transições, SLA, alocação única, troca, estoque, ata, cancelamento e permissões.
+- Integração: chamado real com banco, reserva via inventário, troca, movimentos e eventos.
+- E2E: abrir chamado, triar, despachar reserva, trocar urna, restaurar, encerrar e conferir ata; caso de estoque insuficiente.
+- Executar `npm run spec:check`, `npm run check:boundaries`, `npm run typecheck`, `npm run lint`, `npm test`, `npm run build`, `npm run db:validate` e `npm run e2e` quando a infraestrutura estiver disponível.
+- Registrar saída real; não declarar E2E aprovado sem execução.
+
+## Decisões abertas
+
+- Catálogo inicial de tipos de falha e SLA por severidade.
+- Se o pool de reservas é por polo, zona ou local.
+- Se a transferência de MR exige evidência obrigatória.
+- Se a ata exige assinatura digital ou aceite autenticado simples.
