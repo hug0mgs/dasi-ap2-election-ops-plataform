@@ -1,5 +1,18 @@
 # LOC desde o primeiro commit de ThiagoRM
 
+## Medição de 2026-12-01 — demonstração do Paysandu
+
+Base `5aa147c297a0e68a8201b6fe2408175b2c78aa3c` e destino `abe794d729730a977da5b153c90b320191a719b4`.
+
+```text
+github.com/AlDanial/cloc v 2.12  T=1.64 s (568.5 files/s, 75480.6 lines/s)
+SUM:
+ same                          670           5368           2543          83260
+ modified                       81              0              1            236
+ added                         182           2160            367          29921
+ removed                         0              5              0             21
+```
+
 ## Medição de 2026-12-01 — imports da API na Vercel
 
 O comando oficial usou cloc 2.12, base `5aa147c297a0e68a8201b6fe2408175b2c78aa3c` e destino `fa5ff425903d7bec84c0577d1f580773a9308847`. O recorte tem **29.854 linhas adicionadas, 228 modificadas e 20 removidas**, com acréscimo líquido de **29.834**. A meta de 100.000 linhas permanece pendente.
