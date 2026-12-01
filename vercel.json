@@ -3,7 +3,8 @@
   "services": {
     "api": {
       "root": "apps/api",
-      "framework": "nestjs"
+      "framework": "nestjs",
+      "buildCommand": "npm --prefix ../.. run build:api"
     },
     "web": {
       "root": "apps/web",
