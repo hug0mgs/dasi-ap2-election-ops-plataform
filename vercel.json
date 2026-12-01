@@ -8,10 +8,6 @@
     "web": {
       "root": "apps/web",
       "framework": "vite"
-    },
-    "mcp-task-server": {
-      "root": "packages/mcp-task-server",
-      "runtime": "node"
     }
   },
   "rewrites": [
