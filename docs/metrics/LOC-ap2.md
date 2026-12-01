@@ -1,5 +1,12 @@
 # LOC desde o primeiro commit de ThiagoRM
 
+## Medição pendente de 2026-12-01 — dependência do plugin na API
+
+A medição oficial não foi executada: `cloc` não está instalado neste ambiente
+(`Get-Command cloc` não encontrou o comando). Base prevista:
+`5aa147c297a0e68a8201b6fe2408175b2c78aa3c`; destino da correção de código:
+`0d77596`. Versão e contagens permanecem pendentes; nenhum valor foi estimado.
+
 ## Medição de 2026-11-30 — auditoria de integridade das urnas
 
 O comando oficial usou cloc 2.12, base `5aa147c297a0e68a8201b6fe2408175b2c78aa3c` e destino `c63c2f88e89acf0ad2f0fbf382d841c60e9cd4d7`. O recorte tem **26.361 linhas adicionadas, 228 modificadas e 20 removidas**, com acréscimo líquido de **26.341**. A meta de 100.000 linhas permanece pendente.
