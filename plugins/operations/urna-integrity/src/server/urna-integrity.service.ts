@@ -9,7 +9,7 @@ import {
   generateAuditSessionCode,
   reconcileUrnaVotes,
   verifySha512Hash,
-} from "@eops/shared";
+} from "@eops/shared/urna-integrity";
 import type {
   ConcludeSessionDto,
   CreateMockBallotBatchDto,
