@@ -26,6 +26,7 @@ import { closureReconciliationPlugin } from "@eops/plugin-closure-reconciliation
 import { tasksPlugin } from "@eops/plugin-tasks";
 import { commandCenterPlugin } from "@eops/plugin-command-center";
 import { resourceRequestsPlugin } from "@eops/plugin-resource-requests";
+import { contingencySuppliesPlugin } from "@eops/plugin-contingency-supplies";
 import { postmortemsPlugin } from "@eops/plugin-postmortems";
 
 export const plugins: PlatformPlugin[] = [
@@ -45,6 +46,7 @@ export const plugins: PlatformPlugin[] = [
   closureReconciliationPlugin,
   tasksPlugin,
   resourceRequestsPlugin,
+  contingencySuppliesPlugin,
   postmortemsPlugin,
   routesPlugin,
   inventoryPlugin,

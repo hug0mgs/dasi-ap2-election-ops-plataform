@@ -1170,6 +1170,113 @@ export interface DomainEventMap {
     cancelledAt: string;
   };
 
+  "contingency_call.created": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    electoralZoneId: string;
+    pollingPlaceId: string;
+    pollingSectionId: string;
+    failureType: string;
+    severity: string;
+    status: string;
+    slaDeadline?: string | null;
+  };
+  "contingency_call.updated": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    changes: Record<string, { from: unknown; to: unknown }>;
+  };
+  "contingency_call.triaged": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    decision: string;
+    from: string;
+    to: string;
+    triagedAt: string;
+  };
+  "contingency_call.dispatched": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    assetId?: string | null;
+    supplyMovementIds: string[];
+    from: string;
+    to: string;
+    dispatchedAt: string;
+  };
+  "contingency_call.swapped": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    fromAssetId: string;
+    toAssetId: string;
+    brokenSealNumber: string;
+    newSealNumber: string;
+    mrTransferred: boolean;
+    from: string;
+    to: string;
+    swappedAt: string;
+  };
+  "contingency_call.restored": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    from: string;
+    to: string;
+    restoredAt: string;
+    mttrMinutes: number;
+  };
+  "contingency_call.closed": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    actId: string;
+    signerCount: number;
+    from: string;
+    to: string;
+    closedAt: string;
+  };
+  "contingency_call.cancelled": {
+    entityId: string;
+    actorId: string;
+    code: string;
+    electionId: string;
+    from: string;
+    to: string;
+    reason: string;
+    cancelledAt: string;
+  };
+  "critical_supply.movement_recorded": {
+    entityId: string;
+    actorId: string;
+    supplyId: string;
+    supplyKey: string;
+    kind: string;
+    quantity: number;
+    balanceAfter: number;
+    scopeKey: string;
+    callId?: string | null;
+  };
+  "critical_supply.stock_low": {
+    entityId: string;
+    actorId?: string;
+    supplyId: string;
+    supplyKey: string;
+    scopeKey: string;
+    quantity: number;
+    minimumQuantity: number;
+  };
+
   "postmortem.created": {
     entityId: string;
     actorId: string;
@@ -1598,6 +1705,69 @@ export const NOTIFICATION_EVENT_CATALOG = [
     requiredPermission: "resource-requests.read",
   },
   {
+    eventName: "contingency_call.created",
+    domain: "Contingência",
+    label: "Chamado de contingência aberto",
+    description: "Uma seção relatou falha e precisa de triagem.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "contingency_call.triaged",
+    domain: "Contingência",
+    label: "Chamado triado",
+    description: "A triagem definiu a decisão de atendimento.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "contingency_call.dispatched",
+    domain: "Contingência",
+    label: "Recursos despachados",
+    description: "Urna reserva ou suprimento crítico foi enviado ao local.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "contingency_call.swapped",
+    domain: "Contingência",
+    label: "Urna substituída",
+    description: "A troca de urna, lacres e MR foi registrada.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "contingency_call.restored",
+    domain: "Contingência",
+    label: "Votação restabelecida",
+    description: "A seção voltou a operar e o MTTR foi calculado.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "contingency_call.closed",
+    domain: "Contingência",
+    label: "Contingência encerrada",
+    description: "A ata de contingência foi registrada e o chamado fechado.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "contingency_call.cancelled",
+    domain: "Contingência",
+    label: "Contingência cancelada",
+    description: "Um chamado de contingência foi cancelado com justificativa.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "critical_supply.movement_recorded",
+    domain: "Suprimentos críticos",
+    label: "Movimento de suprimento",
+    description: "Entrada, saída ou ajuste de saldo foi registrado.",
+    requiredPermission: "contingency.read",
+  },
+  {
+    eventName: "critical_supply.stock_low",
+    domain: "Suprimentos críticos",
+    label: "Estoque crítico baixo",
+    description: "O saldo de um suprimento atingiu o mínimo configurado.",
+    requiredPermission: "contingency.read",
+  },
+  {
     eventName: "postmortem.submitted",
     domain: "Postmortem",
     label: "Postmortem para revisão",
@@ -1732,6 +1902,8 @@ export function requiredPermissionForEvent(
   if (name.startsWith("simulated_incident.")) return "incidents.read";
   if (name.startsWith("report_view.")) return "reports.read";
   if (name.startsWith("resource_request.")) return "resource-requests.read";
+  if (name.startsWith("contingency_call.")) return "contingency.read";
+  if (name.startsWith("critical_supply.")) return "contingency.read";
   if (name.startsWith("postmortem.")) return "postmortems.read";
   if (name.startsWith("command_center.")) return "command-center.read";
   if (name.startsWith("user.")) return "users.read";

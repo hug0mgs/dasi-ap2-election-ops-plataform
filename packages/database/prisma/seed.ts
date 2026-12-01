@@ -9,6 +9,10 @@ import {
   CommunicationEventType,
   CommunicationPriority,
   CommunicationStatus,
+  ContingencyDecision,
+  ContingencyFailureType,
+  ContingencySeverity,
+  ContingencyStatus,
   ElectionStatus,
   EvidenceEventType,
   EvidenceLinkType,
@@ -170,8 +174,8 @@ async function main() {
     const allowed = permissionRecords.filter((permission) => {
       if (key === "ADMIN") return true;
       if (key === "SUPERVISOR") return permission.key !== PERMISSIONS.users.manage && permission.key !== PERMISSIONS.roles.manage;
-      if (key === "OPERATOR") return new Set<string>([PERMISSIONS.elections.read, PERMISSIONS.incidents.read, PERMISSIONS.incidents.create, PERMISSIONS.incidents.update, PERMISSIONS.inventory.read, PERMISSIONS.routes.read, PERMISSIONS.routes.manage, PERMISSIONS.transmission.read, PERMISSIONS.transmission.manage, PERMISSIONS.reports.read, PERMISSIONS.reports.manage, PERMISSIONS.fieldTeams.read, PERMISSIONS.fieldTeams.manage, PERMISSIONS.communications.read, PERMISSIONS.communications.manage, PERMISSIONS.communications.publish, PERMISSIONS.evidence.read, PERMISSIONS.evidence.upload, PERMISSIONS.evidence.version, PERMISSIONS.knowledge.read, PERMISSIONS.knowledge.manage, PERMISSIONS.knowledge.execute, PERMISSIONS.risks.read, PERMISSIONS.risks.manage, PERMISSIONS.risks.assess, PERMISSIONS.shifts.read, PERMISSIONS.shifts.manage, PERMISSIONS.shiftHandovers.read, PERMISSIONS.shiftHandovers.manage, PERMISSIONS.shiftHandovers.confirm, PERMISSIONS.preparationChecklists.read, PERMISSIONS.preparationChecklists.manage, PERMISSIONS.tasks.read, PERMISSIONS.tasks.manage, PERMISSIONS.simulation.read, PERMISSIONS.simulation.manage, PERMISSIONS.commandCenter.read, PERMISSIONS.resourceRequests.read, PERMISSIONS.resourceRequests.manage, PERMISSIONS.resourceRequests.fulfill, PERMISSIONS.postmortems.read, PERMISSIONS.postmortems.manage]).has(permission.key);
-      if (key === "TECHNICIAN") return new Set<string>([PERMISSIONS.elections.read, PERMISSIONS.incidents.read, PERMISSIONS.incidents.update, PERMISSIONS.incidents.resolve, PERMISSIONS.inventory.read, PERMISSIONS.inventory.update, PERMISSIONS.inventory.move, PERMISSIONS.routes.read, PERMISSIONS.transmission.read, PERMISSIONS.transmission.manage, PERMISSIONS.reports.read, PERMISSIONS.fieldTeams.read, PERMISSIONS.fieldTeams.manage, PERMISSIONS.communications.read, PERMISSIONS.evidence.read, PERMISSIONS.evidence.upload, PERMISSIONS.knowledge.read, PERMISSIONS.knowledge.execute, PERMISSIONS.risks.read, PERMISSIONS.risks.assess, PERMISSIONS.shifts.read, PERMISSIONS.shifts.manage, PERMISSIONS.shiftHandovers.read, PERMISSIONS.shiftHandovers.confirm, PERMISSIONS.preparationChecklists.read, PERMISSIONS.preparationChecklists.manage, PERMISSIONS.tasks.read, PERMISSIONS.tasks.manage, PERMISSIONS.simulation.read, PERMISSIONS.commandCenter.read, PERMISSIONS.resourceRequests.read, PERMISSIONS.postmortems.read]).has(permission.key);
+      if (key === "OPERATOR") return new Set<string>([PERMISSIONS.elections.read, PERMISSIONS.incidents.read, PERMISSIONS.incidents.create, PERMISSIONS.incidents.update, PERMISSIONS.inventory.read, PERMISSIONS.routes.read, PERMISSIONS.routes.manage, PERMISSIONS.transmission.read, PERMISSIONS.transmission.manage, PERMISSIONS.reports.read, PERMISSIONS.reports.manage, PERMISSIONS.fieldTeams.read, PERMISSIONS.fieldTeams.manage, PERMISSIONS.communications.read, PERMISSIONS.communications.manage, PERMISSIONS.communications.publish, PERMISSIONS.evidence.read, PERMISSIONS.evidence.upload, PERMISSIONS.evidence.version, PERMISSIONS.knowledge.read, PERMISSIONS.knowledge.manage, PERMISSIONS.knowledge.execute, PERMISSIONS.risks.read, PERMISSIONS.risks.manage, PERMISSIONS.risks.assess, PERMISSIONS.shifts.read, PERMISSIONS.shifts.manage, PERMISSIONS.shiftHandovers.read, PERMISSIONS.shiftHandovers.manage, PERMISSIONS.shiftHandovers.confirm, PERMISSIONS.preparationChecklists.read, PERMISSIONS.preparationChecklists.manage, PERMISSIONS.tasks.read, PERMISSIONS.tasks.manage, PERMISSIONS.simulation.read, PERMISSIONS.simulation.manage, PERMISSIONS.commandCenter.read, PERMISSIONS.resourceRequests.read, PERMISSIONS.resourceRequests.manage, PERMISSIONS.resourceRequests.fulfill, PERMISSIONS.contingency.read, PERMISSIONS.contingency.create, PERMISSIONS.contingency.triage, PERMISSIONS.contingency.dispatch, PERMISSIONS.contingency.supplies, PERMISSIONS.postmortems.read, PERMISSIONS.postmortems.manage]).has(permission.key);
+      if (key === "TECHNICIAN") return new Set<string>([PERMISSIONS.elections.read, PERMISSIONS.incidents.read, PERMISSIONS.incidents.update, PERMISSIONS.incidents.resolve, PERMISSIONS.inventory.read, PERMISSIONS.inventory.update, PERMISSIONS.inventory.move, PERMISSIONS.routes.read, PERMISSIONS.transmission.read, PERMISSIONS.transmission.manage, PERMISSIONS.reports.read, PERMISSIONS.fieldTeams.read, PERMISSIONS.fieldTeams.manage, PERMISSIONS.communications.read, PERMISSIONS.evidence.read, PERMISSIONS.evidence.upload, PERMISSIONS.knowledge.read, PERMISSIONS.knowledge.execute, PERMISSIONS.risks.read, PERMISSIONS.risks.assess, PERMISSIONS.shifts.read, PERMISSIONS.shifts.manage, PERMISSIONS.shiftHandovers.read, PERMISSIONS.shiftHandovers.confirm, PERMISSIONS.preparationChecklists.read, PERMISSIONS.preparationChecklists.manage, PERMISSIONS.tasks.read, PERMISSIONS.tasks.manage, PERMISSIONS.simulation.read, PERMISSIONS.commandCenter.read, PERMISSIONS.resourceRequests.read, PERMISSIONS.contingency.read, PERMISSIONS.contingency.triage, PERMISSIONS.contingency.dispatch, PERMISSIONS.contingency.supplies, PERMISSIONS.postmortems.read]).has(permission.key);
       return permission.key.endsWith(".read");
     });
     for (const permission of allowed) {
@@ -357,6 +361,70 @@ async function main() {
       }));
     }
   }
+  const votingMachineType = types.find((type) => type.key === "VOTING_MACHINE")!;
+  const reserveZoneIds = [...new Set(places.map((place) => place.electoralZoneId))];
+  for (const [zoneIndex, zoneId] of reserveZoneIds.entries()) {
+    for (let reserveIndex = 0; reserveIndex < 2; reserveIndex += 1) {
+      const sequence = zoneIndex * 2 + reserveIndex + 1;
+      const assetTag = `URNA-RES-${String(sequence).padStart(4, "0")}`;
+      await prisma.asset.upsert({
+        where: { assetTag },
+        update: {
+          status: AssetStatus.AVAILABLE,
+          condition:
+            reserveIndex === 0 ? AssetCondition.GOOD : AssetCondition.ATTENTION,
+          electoralZoneId: zoneId,
+          pollingPlaceId: null,
+        },
+        create: {
+          assetTag,
+          name: `Urna de reserva ${String(sequence).padStart(2, "0")}`,
+          typeId: votingMachineType.id,
+          serialNumber: `RESERVA-2026-${String(sequence).padStart(4, "0")}`,
+          manufacturer: "Fabricante Demonstração",
+          model: "Reserva operacional",
+          status: AssetStatus.AVAILABLE,
+          condition:
+            reserveIndex === 0 ? AssetCondition.GOOD : AssetCondition.ATTENTION,
+          electoralZoneId: zoneId,
+        },
+      });
+    }
+  }
+  const criticalSupplyDefinitions = [
+    ["BOBINA_58MM", "Bobina 58 mm", "un", 120, 40],
+    ["CABO_REDE", "Cabo de rede", "m", 80, 20],
+    ["BATERIA_URNA", "Bateria de urna", "un", 12, 4],
+    ["LACRE_NUMERADO", "Lacre numerado", "un", 60, 20],
+  ] as const;
+  for (const [key, name, unit, quantity, minimumQuantity] of criticalSupplyDefinitions) {
+    const supply = await prisma.criticalSupply.upsert({
+      where: { key },
+      update: { name, unit, active: true },
+      create: { key, name, unit, active: true },
+    });
+    await prisma.criticalSupplyStock.upsert({
+      where: { supplyId_scopeKey: { supplyId: supply.id, scopeKey: "GLOBAL" } },
+      update: { quantity, minimumQuantity },
+      create: { supplyId: supply.id, scopeKey: "GLOBAL", quantity, minimumQuantity },
+    });
+    const zoneId = reserveZoneIds[0];
+    if (zoneId) {
+      await prisma.criticalSupplyStock.upsert({
+        where: {
+          supplyId_scopeKey: { supplyId: supply.id, scopeKey: `ZONE:${zoneId}` },
+        },
+        update: { quantity: Math.max(0, quantity - 10), minimumQuantity },
+        create: {
+          supplyId: supply.id,
+          scopeKey: `ZONE:${zoneId}`,
+          electoralZoneId: zoneId,
+          quantity: Math.max(0, quantity - 10),
+          minimumQuantity,
+        },
+      });
+    }
+  }
   if (await prisma.assetMovement.count({ where: { assetId: seededAssets[0].id } }) === 0) {
     await prisma.assetMovement.create({
       data: {
@@ -439,6 +507,68 @@ async function main() {
       events: { create: [{ type: IncidentEventType.INCIDENT_CREATED, message: "Falha identificada no checklist." }, { type: IncidentEventType.RESOLVED, message: "Equipamento reserva substituído e testado." }] },
     },
   });
+
+  const demoSection = await prisma.pollingSection.findFirst({
+    where: { pollingPlaceId: places[0].id },
+    orderBy: { number: "asc" },
+  });
+  const demoSection2 = await prisma.pollingSection.findFirst({
+    where: { pollingPlaceId: places[1].id },
+    orderBy: { number: "asc" },
+  });
+  if (demoSection && demoSection2) {
+    await prisma.contingencyCall.upsert({
+      where: { code: "CT-2026-0001" },
+      update: {
+        status: ContingencyStatus.OPEN,
+        severity: ContingencySeverity.HIGH,
+        failureType: ContingencyFailureType.POWER,
+      },
+      create: {
+        code: "CT-2026-0001",
+        electionId: election.id,
+        electoralZoneId: places[0].electoralZoneId,
+        pollingPlaceId: places[0].id,
+        pollingSectionId: demoSection.id,
+        failureType: ContingencyFailureType.POWER,
+        severity: ContingencySeverity.HIGH,
+        status: ContingencyStatus.OPEN,
+        description:
+          "Queda de energia na seção; equipe local confirmou que a urna está em bateria e aguarda apoio.",
+        reportedById: userRecords[2].id,
+        reportedAt: new Date("2026-11-30T12:10:00.000Z"),
+        slaDeadline: new Date("2026-11-30T13:10:00.000Z"),
+      },
+    });
+    await prisma.contingencyCall.upsert({
+      where: { code: "CT-2026-0002" },
+      update: {
+        status: ContingencyStatus.TRIAGED,
+        decision: ContingencyDecision.RESUPPLY,
+        severity: ContingencySeverity.MEDIUM,
+        failureType: ContingencyFailureType.SUPPLY,
+      },
+      create: {
+        code: "CT-2026-0002",
+        electionId: election.id,
+        electoralZoneId: places[1].electoralZoneId,
+        pollingPlaceId: places[1].id,
+        pollingSectionId: demoSection2.id,
+        failureType: ContingencyFailureType.SUPPLY,
+        severity: ContingencySeverity.MEDIUM,
+        status: ContingencyStatus.TRIAGED,
+        decision: ContingencyDecision.RESUPPLY,
+        description:
+          "Bobinas de comprovante abaixo do mínimo operacional; reposição solicitada pela equipe de apoio.",
+        reportedById: userRecords[2].id,
+        reportedAt: new Date("2026-11-30T11:40:00.000Z"),
+        triagedById: userRecords[3].id,
+        triagedAt: new Date("2026-11-30T11:55:00.000Z"),
+        triageNotes: "Reposição aprovada; separar bobinas no depósito da zona.",
+        slaDeadline: new Date("2026-11-30T13:40:00.000Z"),
+      },
+    });
+  }
 
   const communicationCategoryRecords = [];
   for (const [key, name, color] of communicationCategories) {

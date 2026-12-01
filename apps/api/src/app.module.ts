@@ -29,6 +29,7 @@ import { AuditModule } from "@eops/plugin-audit/server";
 import { NotificationsModule } from "@eops/plugin-notifications/server";
 import { CommandCenterModule } from "@eops/plugin-command-center/server";
 import { ResourceRequestsModule } from "@eops/plugin-resource-requests/server";
+import { ContingencySuppliesModule } from "@eops/plugin-contingency-supplies/server";
 import { PostmortemsModule } from "@eops/plugin-postmortems/server";
 
 @Module({
@@ -62,6 +63,7 @@ import { PostmortemsModule } from "@eops/plugin-postmortems/server";
     TasksModule,
     CommandCenterModule,
     ResourceRequestsModule,
+    ContingencySuppliesModule,
     PostmortemsModule,
   ],
   controllers: [HealthController],
