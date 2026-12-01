@@ -97,6 +97,7 @@ ContingencyCall
   reportedAt          DateTime @default(now())
   triagedById         String?
   triagedAt           DateTime?
+  dispatchNotes       String? @db.Text
   dispatchedAt        DateTime?
   swappedAt           DateTime?
   restoredById        String?
