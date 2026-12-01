@@ -1,5 +1,18 @@
 # LOC desde o primeiro commit de ThiagoRM
 
+## Medição de 2026-12-01 — imports da API na Vercel
+
+O comando oficial usou cloc 2.12, base `5aa147c297a0e68a8201b6fe2408175b2c78aa3c` e destino `fa5ff425903d7bec84c0577d1f580773a9308847`. O recorte tem **29.854 linhas adicionadas, 228 modificadas e 20 removidas**, com acréscimo líquido de **29.834**. A meta de 100.000 linhas permanece pendente.
+
+```text
+github.com/AlDanial/cloc v 2.12  T=2.99 s (311.4 files/s, 41359.5 lines/s)
+SUM:
+ same                          670           5368           2543          83269
+ modified                       81              0              1            228
+ added                         181           2150            367          29854
+ removed                         0              5              0             20
+```
+
 ## Medição pendente de 2026-12-01 — dependência do plugin na API
 
 A medição oficial não foi executada: `cloc` não está instalado neste ambiente
