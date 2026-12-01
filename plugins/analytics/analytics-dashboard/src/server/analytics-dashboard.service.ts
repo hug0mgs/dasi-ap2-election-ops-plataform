@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "@eops/database";
 import { EventBus } from "@eops/event-bus";
-import { calculateKpiStatus, convertToCsv } from "@eops/shared";
+import { calculateKpiStatus, convertToCsv } from "@eops/shared/analytics-dashboard";
 import type {
   CreateDashboardWidgetDto,
   CreateOperationalKpiDto,
