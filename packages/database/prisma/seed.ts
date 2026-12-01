@@ -31,6 +31,13 @@ import {
   RoundStatus,
 } from "@prisma/client";
 
+import {
+  configurePaysanduDemo,
+  LEGACY_DEMO_NAME,
+  PAYSANDU_DEMO_DESCRIPTION,
+  PAYSANDU_DEMO_NAME,
+} from "./paysandu-demo";
+
 const prisma = new PrismaClient();
 const zones = [
   {
@@ -208,14 +215,14 @@ async function main() {
     }
   }
   const electionData = {
-    name: "Eleições Gerais 2026 — Região Demonstração",
-    description: "Pleito fictício para treinamento e demonstração da plataforma.",
+    name: PAYSANDU_DEMO_NAME,
+    description: PAYSANDU_DEMO_DESCRIPTION,
     year: 2026,
     type: ElectionType.GENERAL,
     status: ElectionStatus.PREPARATION,
   };
   const existingElection = await prisma.election.findFirst({
-    where: { year: electionData.year, type: electionData.type },
+    where: { year: electionData.year, name: { in: [LEGACY_DEMO_NAME, PAYSANDU_DEMO_NAME] } },
   });
   const election = existingElection
     ? await prisma.election.update({ where: { id: existingElection.id }, data: electionData })
@@ -319,6 +326,7 @@ async function main() {
     );
   }
   const places = await prisma.pollingPlace.findMany({
+    where: { electoralZone: { electionId: election.id } },
     include: { electoralZone: true },
     orderBy: { name: "asc" },
     take: 4,
@@ -886,6 +894,8 @@ async function main() {
     },
   });
 
+  await configurePaysanduDemo(prisma);
+
   const [zoneCount, placeCount, sectionCount] = await Promise.all([
     prisma.electoralZone.count(),
     prisma.pollingPlace.count(),
@@ -896,7 +906,11 @@ async function main() {
   );
 }
 
-main()
+const operation = process.argv.includes("--paysandu-demo")
+  ? configurePaysanduDemo(prisma).then((id) => console.log(`Pleito demonstrativo configurado: ${id}`))
+  : main();
+
+operation
   .catch((error: unknown) => {
     console.error(error);
     process.exitCode = 1;
